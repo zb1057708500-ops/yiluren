@@ -7,7 +7,15 @@
       "installMaven": "true"
     }
   },
+  "containerEnv": {
+    "DB_HOST": "gateway01.ap-southeast-1.prod.aws.tidbcloud.com",
+    "DB_PORT": "4000",
+    "DB_USER": "3fzE46bEXxaBiRB.root",
+    "DB_PASSWORD": "mGI4JcN4WHdr1dyP",
+    "DB_NAME": "yiluren"
+  },
   "postCreateCommand": "mvn -B -q -DskipTests package || true",
+  "postStartCommand": "bash -lc 'cd ~/$(basename $PWD 2>/dev/null) 2>/dev/null; pwd; (test -f target/yiluren.jar || mvn -B -q -DskipTests package); nohup java -jar target/yiluren.jar --server.port=8080 > /tmp/app.log 2>&1 & sleep 3; echo started'",
   "forwardPorts": [8080],
   "portsAttributes": {
     "8080": {

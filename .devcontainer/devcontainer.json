@@ -1,0 +1,19 @@
+{
+  "name": "yiluren",
+  "image": "mcr.microsoft.com/devcontainers/java:1-17-bullseye",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "17",
+      "installMaven": "true"
+    }
+  },
+  "postCreateCommand": "mvn -B -q -DskipTests package || true",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "yiluren",
+      "visibility": "public",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}

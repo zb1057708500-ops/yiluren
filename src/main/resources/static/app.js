@@ -208,16 +208,25 @@ const app = createApp({
       this.saving = true;
       try {
         const body = { ...this.form };
+        let created = null;
         if (this.form.id) {
           await this.req('/posts/' + this.form.id, { method: 'PUT', body: JSON.stringify(body) });
           ElMessage.success('已保存');
         } else {
           const r = await this.req('/posts', { method: 'POST', body: JSON.stringify(body) });
+          created = r.post;
           const n = (r.matches || []).length;
-          ElMessage.success('发布成功，匹配到 ' + n + ' 条线索');
+          if (n > 0) {
+            ElMessage({ message: '发布成功，已匹配到 ' + n + ' 条线索', type: 'success', duration: 2500 });
+          } else {
+            ElMessage({ message: '发布成功，暂时没有匹配到线索', type: 'warning', duration: 3000 });
+          }
         }
         this.formVisible = false;
         await this.loadPosts();
+        if (created) {
+          setTimeout(() => this.openDetail(created), 400);
+        }
       } catch (e) { ElMessage.error(e.message); }
       finally { this.saving = false; }
     },

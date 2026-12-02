@@ -148,3 +148,10 @@ body {
 .claim-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .claim-answer { font-size: 14px; color: #2f7d8c; background: #e7f3f5; border-radius: 8px; padding: 6px 10px; margin-top: 8px; }
 .claim-time { font-size: 12px; color: #9aa7b1; margin-top: 6px; }
+
+/* ---------- 无匹配提示 ---------- */
+.no-match { background: #fafcfd; border: 1px dashed #dbe5ea; border-radius: 12px; padding: 18px 20px; }
+.no-match-title { font-weight: 700; color: #5b6b78; margin-bottom: 8px; }
+.no-match-body { font-size: 13px; color: #8a97a3; line-height: 1.9; }
+.no-match-tip { font-size: 12px; color: #2f7d8c; margin-top: 10px; background: #e7f3f5;
+  border-radius: 8px; padding: 6px 10px; display: inline-block; }

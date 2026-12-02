@@ -263,6 +263,8 @@ const app = createApp({
     },
 
     // ---------------- 权限
+    rowIndex(i) { return (this.pageNo - 1) * this.pageSize + i + 1; },
+
     canEdit(row) { return this.isAdmin || (this.user && row.userId === this.user.id); },
 
     async takedown(row) {

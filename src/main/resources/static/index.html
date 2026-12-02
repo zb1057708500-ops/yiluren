@@ -160,7 +160,7 @@
             </div>
 
             <el-table :data="pagedPosts" v-loading="loading" border stripe>
-              <el-table-column prop="id" label="ID" width="60" align="center"></el-table-column>
+              <el-table-column type="index" label="序号" width="70" align="center" :index="rowIndex"></el-table-column>
               <el-table-column label="类型" width="80" align="center">
                 <template #default="scope">
                   <el-tag :type="scope.row.type===1?'danger':'success'" size="small">{{ scope.row.type===1?'失物':'招领' }}</el-tag>
@@ -207,7 +207,7 @@
           <el-card shadow="never">
             <template #header>我的发布</template>
             <el-table :data="myPosts" border stripe>
-              <el-table-column prop="id" label="ID" width="60" align="center"></el-table-column>
+              <el-table-column type="index" label="序号" width="70" align="center"></el-table-column>
               <el-table-column label="类型" width="80" align="center">
                 <template #default="scope">
                   <el-tag :type="scope.row.type===1?'danger':'success'" size="small">{{ scope.row.type===1?'失物':'招领' }}</el-tag>
@@ -388,6 +388,7 @@
       <el-form-item label="时间">
         <el-date-picker v-model="form.lostTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
                         placeholder="选择时间" style="width:100%"></el-date-picker>
+        <div class="form-hint">匹配只比对前后 30 天内的信息，时间越准越容易对上</div>
       </el-form-item>
       <template v-if="form.type===2">
         <el-form-item label="验证问题">
@@ -439,7 +440,16 @@
           <div class="match-reason">{{ m.reason }}</div>
         </div>
       </div>
-      <el-empty v-if="!detail.matches || !detail.matches.length" description="暂无匹配线索" :image-size="70"></el-empty>
+      <div v-if="!detail.matches || !detail.matches.length" class="no-match">
+          <div class="no-match-title">暂时没有匹配到线索</div>
+          <div class="no-match-body">
+            可能的原因：<br>
+            · 目前没有同类物品的{{ detail.post.type===1 ? '招领' : '失物' }}信息<br>
+            · 发布时间与对方相差超过 30 天<br>
+            · 描述里缺少颜色、特征等关键词
+          </div>
+          <div class="no-match-tip">建议：把颜色、贴纸、划痕等细节写进描述，或过几天再看看</div>
+        </div>
 
       <!-- 招领信息：认领流程 -->
       <template v-if="detail.post.type===2">

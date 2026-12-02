@@ -1,0 +1,12 @@
+target/
+*.class
+*.jar
+data/
+backups/
+package/
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+tools/

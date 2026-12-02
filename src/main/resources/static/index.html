@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>引路人 · 校园失物招领智能匹配平台</title>
+<link rel="stylesheet" href="/lib/element-plus.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- 登录页 -->
+  <div class="login-wrap" v-if="!token">
+    <div class="login-box">
+      <div class="login-brand">
+        <div class="logo">引</div>
+        <div>
+          <h1>引路人</h1>
+          <p>校园失物招领智能匹配平台</p>
+        </div>
+      </div>
+      <div class="auth-tabs">
+        <button :class="{on: authTab==='login'}" @click="authTab='login'">登录</button>
+        <button :class="{on: authTab==='register'}" @click="authTab='register'">注册</button>
+      </div>
+
+      <el-form v-if="authTab==='login'" :model="loginForm" label-position="top">
+
+        <el-form-item label="账号">
+          <el-input v-model="loginForm.username" size="large" @keyup.enter="doLogin"></el-input>
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input v-model="loginForm.password" type="password" size="large" show-password @keyup.enter="doLogin"></el-input>
+        </el-form-item>
+        <el-button type="primary" size="large" style="width:100%" :loading="loading" @click="doLogin">登 录</el-button>
+      </el-form>
+
+      <el-form v-if="authTab==='register'" :model="regForm" label-position="top">
+        <el-form-item label="登录账号">
+          <el-input v-model="regForm.username" size="large"></el-input>
+          <div class="form-hint">3–20 位字母、数字或下划线</div>
+        </el-form-item>
+        <el-form-item label="昵称">
+          <el-input v-model="regForm.nickname" size="large"></el-input>
+        </el-form-item>
+        <el-form-item label="学号（选填）">
+          <el-input v-model="regForm.studentNo" size="large"></el-input>
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input v-model="regForm.password" type="password" size="large" show-password></el-input>
+          <div class="form-hint">至少 6 位</div>
+        </el-form-item>
+        <el-form-item label="确认密码">
+          <el-input v-model="regForm.password2" type="password" size="large" show-password @keyup.enter="doRegister"></el-input>
+        </el-form-item>
+        <el-button type="primary" size="large" style="width:100%" :loading="loading" @click="doRegister">注册并登录</el-button>
+      </el-form>
+      <div class="login-tip" v-if="authTab==='login'">
+        <b>演示账号</b><br>
+        管理员 <code>admin</code> · 失主 <code>demo_loser</code> · 拾获者 <code>demo_finder</code><br>
+        密码统一 <code>123456</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主框架 -->
+  <el-container class="layout" v-else>
+    <el-aside width="210px" class="aside">
+      <div class="aside-brand">
+        <div class="logo">引</div>
+        <div class="aside-title">引路人<small>失物招领</small></div>
+      </div>
+      <div class="portal-tag">{{ isAdmin ? '管理端' : '用户端' }}</div>
+      <el-menu :default-active="page" class="menu" @select="go">
+        <el-menu-item v-for="m in menus" :key="m.key" :index="m.key"><span>{{ m.label }}</span></el-menu-item>
+      </el-menu>
+    </el-aside>
+
+    <el-container>
+      <el-header class="header">
+        <div class="crumb">{{ pageTitle }}</div>
+        <div class="header-right">
+          <el-tag size="small" type="success" effect="plain">在线</el-tag>
+          <el-dropdown @command="onCommand">
+            <span class="user-chip">
+              <el-avatar :size="26">{{ user ? user.nickname.slice(0,1) : '' }}</el-avatar>
+              <span>{{ user ? user.nickname : '' }}</span>
+              <el-tag size="small" :type="isAdmin ? 'warning' : 'success'" effect="plain">{{ roleName }}</el-tag>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">修改资料</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </el-header>
+
+      <el-main class="main">
+        <!-- 看板 -->
+        <div v-if="page==='dashboard'">
+          <el-row :gutter="16">
+            <el-col :span="6" v-for="s in stats" :key="s.label">
+              <div class="stat-card" :class="s.color">
+                <div class="stat-num">{{ s.value }}</div>
+                <div class="stat-label">{{ s.label }}</div>
+              </div>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="16" style="margin-top:16px">
+            <el-col :span="14">
+              <el-card shadow="never">
+                <template #header>最新信息</template>
+                <el-table :data="dash.recent || []" size="small">
+                  <el-table-column prop="title" label="标题" show-overflow-tooltip></el-table-column>
+                  <el-table-column prop="type" label="类型" width="80" align="center">
+                    <template #default="scope">
+                      <el-tag :type="scope.row.type===1?'danger':'success'" size="small">{{ scope.row.type===1?'失物':'招领' }}</el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="lostPlace" label="地点" width="130" show-overflow-tooltip></el-table-column>
+                  <el-table-column prop="matchCount" label="线索" width="70" align="center"></el-table-column>
+                </el-table>
+              </el-card>
+            </el-col>
+            <el-col :span="10">
+              <el-card shadow="never">
+                <template #header>高发地点</template>
+                <div class="bar-row" v-for="(v,k) in (dash.byPlace||{})" :key="k">
+                  <span class="bar-name">{{ k }}</span>
+                  <div class="bar-track"><i :style="{width: (v / maxPlace * 100) + '%'}"></i></div>
+                  <span class="bar-val">{{ v }}</span>
+                </div>
+                <el-empty v-if="!dash.byPlace || !Object.keys(dash.byPlace).length" description="暂无数据" :image-size="60"></el-empty>
+              </el-card>
+            </el-col>
+          </el-row>
+        </div>
+
+        <!-- 失物招领 -->
+        <div v-if="page==='post'">
+          <el-card shadow="never">
+            <div class="toolbar">
+              <el-input v-model="query.keyword" placeholder="搜索标题 / 描述 / 地点" clearable style="width:240px" @keyup.enter="loadPosts"></el-input>
+              <el-select v-model="query.type" placeholder="类型" clearable style="width:120px">
+                <el-option label="失物" :value="1"></el-option>
+                <el-option label="招领" :value="2"></el-option>
+              </el-select>
+              <el-select v-model="query.category" placeholder="分类" clearable style="width:120px">
+                <el-option v-for="c in categories" :key="c" :label="c" :value="c"></el-option>
+              </el-select>
+              <el-button type="primary" @click="loadPosts">查询</el-button>
+              <el-button @click="resetQuery">重置</el-button>
+              <div style="flex:1"></div>
+              <el-button v-if="!isAdmin" type="primary" plain @click="openForm()">发布信息</el-button>
+              <el-button v-if="isAdmin" type="danger" plain @click="batchTakedown">批量下架已关闭</el-button>
+            </div>
+
+            <el-table :data="pagedPosts" v-loading="loading" border stripe>
+              <el-table-column prop="id" label="ID" width="60" align="center"></el-table-column>
+              <el-table-column label="类型" width="80" align="center">
+                <template #default="scope">
+                  <el-tag :type="scope.row.type===1?'danger':'success'" size="small">{{ scope.row.type===1?'失物':'招领' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="title" label="标题" min-width="160" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="category" label="分类" width="80" align="center"></el-table-column>
+              <el-table-column prop="lostPlace" label="地点" width="140" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="lostTime" label="时间" width="160"></el-table-column>
+              <el-table-column label="状态" width="95" align="center">
+                <template #default="scope">
+                  <el-tag size="small" :type="statusType(scope.row.status)">{{ statusText(scope.row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="verifyTime" label="核销时间" width="160">
+                <template #default="scope">
+                  <span :style="{color: scope.row.verifyTime ? '#3d8b62' : '#b0bcc4'}">{{ scope.row.verifyTime || '未核销' }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="线索" width="70" align="center">
+                <template #default="scope">
+                  <span class="match-num" :class="{on: scope.row.matchCount>0}">{{ scope.row.matchCount || 0 }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="ownerName" label="发布人" width="90"></el-table-column>
+              <el-table-column label="操作" width="200" align="center">
+                <template #default="scope">
+                  <el-button link type="primary" @click="openDetail(scope.row)">详情</el-button>
+                  <el-button v-if="canEdit(scope.row)" link type="primary" @click="openForm(scope.row)">编辑</el-button>
+                  <el-button v-if="canEdit(scope.row)" link type="danger" @click="removePost(scope.row)">删除</el-button>
+                  <el-button v-if="isAdmin && scope.row.status !== 4" link type="warning" @click="takedown(scope.row)">下架</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+
+            <el-pagination class="pager" background layout="total, prev, pager, next, sizes"
+                           :total="posts.length" v-model:current-page="pageNo" v-model:page-size="pageSize"
+                           :page-sizes="[10,20,50]"></el-pagination>
+          </el-card>
+        </div>
+
+        <!-- 我的发布 -->
+        <div v-if="page==='my'">
+          <el-card shadow="never">
+            <template #header>我的发布</template>
+            <el-table :data="myPosts" border stripe>
+              <el-table-column prop="id" label="ID" width="60" align="center"></el-table-column>
+              <el-table-column label="类型" width="80" align="center">
+                <template #default="scope">
+                  <el-tag :type="scope.row.type===1?'danger':'success'" size="small">{{ scope.row.type===1?'失物':'招领' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="lostPlace" label="地点" width="140"></el-table-column>
+              <el-table-column label="状态" width="95" align="center">
+                <template #default="scope">
+                  <el-tag size="small" :type="statusType(scope.row.status)">{{ statusText(scope.row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="线索" width="70" align="center">
+                <template #default="scope">
+                  <span class="match-num" :class="{on: scope.row.matchCount>0}">{{ scope.row.matchCount || 0 }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="createTime" label="发布时间" width="170"></el-table-column>
+              <el-table-column label="操作" width="220" align="center">
+                <template #default="scope">
+                  <el-button link type="primary" @click="openDetail(scope.row)">详情</el-button>
+                  <el-button v-if="scope.row.status !== 3" link type="success" @click="doVerify(scope.row)">核销</el-button>
+                  <el-button link type="primary" @click="openForm(scope.row)">编辑</el-button>
+                  <el-button link type="danger" @click="removePost(scope.row)">删除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+            <el-empty v-if="!myPosts.length" description="你还没有发布过信息"></el-empty>
+          </el-card>
+        </div>
+
+        <!-- 个人中心 -->
+        <div v-if="page==='profile'">
+          <el-row :gutter="16">
+            <el-col :span="9">
+              <el-card shadow="never">
+                <template #header>账号信息</template>
+                <div class="profile-head">
+                  <el-avatar :size="52">{{ user ? user.nickname.slice(0,1) : '' }}</el-avatar>
+                  <div>
+                    <div class="profile-name">{{ user ? user.nickname : '' }}</div>
+                    <div class="profile-sub">{{ roleName }} · {{ user ? user.username : '' }}</div>
+                  </div>
+                </div>
+                <el-descriptions :column="1" size="small" border style="margin-top:16px">
+                  <el-descriptions-item label="登录账号">{{ user ? user.username : '' }}</el-descriptions-item>
+                  <el-descriptions-item label="昵称">{{ user ? user.nickname : '' }}</el-descriptions-item>
+                  <el-descriptions-item label="学号">{{ (user && user.studentNo) || '未填写' }}</el-descriptions-item>
+                  <el-descriptions-item label="注册时间">{{ (user && user.createTime) || '—' }}</el-descriptions-item>
+                </el-descriptions>
+              </el-card>
+            </el-col>
+            <el-col :span="15">
+              <el-card shadow="never">
+                <template #header>修改资料与密码</template>
+                <el-form :model="profileForm" label-width="90px">
+                  <el-form-item label="登录账号">
+                    <el-input v-model="profileForm.username"></el-input>
+                    <div class="form-hint">修改后需用新账号登录</div>
+                  </el-form-item>
+                  <el-form-item label="昵称"><el-input v-model="profileForm.nickname"></el-input></el-form-item>
+                  <el-form-item label="学号"><el-input v-model="profileForm.studentNo"></el-input></el-form-item>
+                  <el-divider content-position="left">修改密码（不改请留空）</el-divider>
+                  <el-form-item label="原密码">
+                    <el-input v-model="pwdForm.oldPassword" type="password" show-password></el-input>
+                  </el-form-item>
+                  <el-form-item label="新密码">
+                    <el-input v-model="pwdForm.newPassword" type="password" show-password></el-input>
+                  </el-form-item>
+                  <el-form-item>
+                    <el-button type="primary" :loading="saving" @click="saveProfile">保存修改</el-button>
+                  </el-form-item>
+                </el-form>
+              </el-card>
+            </el-col>
+          </el-row>
+        </div>
+
+        <!-- 认领 -->
+        <div v-if="page==='claim'">
+          <el-card shadow="never">
+            <template #header>我的认领记录</template>
+            <el-table :data="claims" border>
+              <el-table-column prop="id" label="ID" width="60" align="center"></el-table-column>
+              <el-table-column prop="postTitle" label="物品" min-width="160"></el-table-column>
+              <el-table-column prop="postPlace" label="地点" width="150"></el-table-column>
+              <el-table-column label="状态" width="110" align="center">
+                <template #default="scope">
+                  <el-tag size="small" :type="claimTag(scope.row.status)">{{ claimText(scope.row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="answer" label="我的回答" min-width="140" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="createTime" label="申请时间" width="170"></el-table-column>
+              <el-table-column prop="claimantName" label="对方联系方式" width="190"></el-table-column>
+              <el-table-column label="操作" width="120" align="center">
+                <template #default="scope">
+                  <el-button v-if="scope.row.status===1" size="small" type="success" @click="returnItem(scope.row)">确认归还</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+            <el-empty v-if="!claims.length" description="还没有认领记录"></el-empty>
+          </el-card>
+        </div>
+
+        <!-- 通知 -->
+        <div v-if="page==='notice'">
+          <el-card shadow="never">
+            <template #header>消息通知</template>
+            <div class="notice" v-for="n in notices" :key="n.id">
+              <div class="notice-dot"></div>
+              <div>
+                <div class="notice-text">{{ n.content }}</div>
+                <div class="notice-time">{{ n.createTime }}</div>
+              </div>
+            </div>
+            <el-empty v-if="!notices.length" description="暂无通知"></el-empty>
+          </el-card>
+        </div>
+
+        <!-- 用户 -->
+        <div v-if="page==='user'">
+          <el-card shadow="never">
+            <template #header>用户管理</template>
+            <el-table :data="users" border>
+              <el-table-column prop="id" label="ID" width="60" align="center"></el-table-column>
+              <el-table-column prop="username" label="账号" width="150"></el-table-column>
+              <el-table-column prop="nickname" label="昵称" width="120"></el-table-column>
+              <el-table-column prop="studentNo" label="学号" width="150"></el-table-column>
+              <el-table-column label="角色" width="100" align="center">
+                <template #default="scope">
+                  <el-tag size="small" :type="scope.row.role==='admin'?'warning':'info'">{{ scope.row.role==='admin'?'管理员':'普通用户' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="状态" width="100" align="center">
+                <template #default="scope">
+                  <el-switch :model-value="scope.row.status===0" @change="v => toggleUser(scope.row, v)"></el-switch>
+                </template>
+              </el-table-column>
+              <el-table-column prop="createTime" label="注册时间" width="170"></el-table-column>
+            </el-table>
+          </el-card>
+        </div>
+      </el-main>
+    </el-container>
+  </el-container>
+
+  <!-- 发布/编辑 -->
+  <el-dialog v-model="formVisible" :title="form.id ? '编辑信息' : '发布信息'" width="620px">
+    <el-form :model="form" label-width="90px">
+      <el-form-item label="类型">
+        <el-radio-group v-model="form.type">
+          <el-radio :value="1">我丢了东西</el-radio>
+          <el-radio :value="2">我捡到东西</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="标题">
+        <el-input v-model="form.title" placeholder="例如：蓝色保温杯丢了"></el-input>
+      </el-form-item>
+      <el-form-item label="描述">
+        <el-input v-model="form.description" type="textarea" :rows="3"
+                  placeholder="颜色 + 物品 + 特征（贴纸、划痕、挂件）+ 地点，越具体匹配越准"></el-input>
+        <div class="form-hint">发布后系统会自动识别分类、颜色和标签，并立即匹配线索</div>
+      </el-form-item>
+      <el-row>
+        <el-col :span="12">
+          <el-form-item label="分类">
+            <el-select v-model="form.category" clearable placeholder="自动识别" style="width:100%">
+              <el-option v-for="c in categories" :key="c" :label="c" :value="c"></el-option>
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="地点">
+            <el-input v-model="form.lostPlace" placeholder="图书馆四楼"></el-input>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-form-item label="时间">
+        <el-date-picker v-model="form.lostTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
+                        placeholder="选择时间" style="width:100%"></el-date-picker>
+      </el-form-item>
+      <template v-if="form.type===2">
+        <el-form-item label="验证问题">
+          <el-input v-model="form.secretQ" placeholder="问失主一个只有真正失主才知道的细节"></el-input>
+          <div class="form-hint">例如「杯盖内侧写了什么字」。失主作答后会提交给你判断，不需要提前设答案</div>
+        </el-form-item>
+      </template>
+    </el-form>
+    <template #footer>
+      <el-button @click="formVisible=false">取消</el-button>
+      <el-button type="primary" :loading="saving" @click="savePost">保存并匹配</el-button>
+    </template>
+  </el-dialog>
+
+  <!-- 详情 -->
+  <el-drawer v-model="detailVisible" title="信息详情" size="640px">
+    <div v-if="detail.post">
+      <div class="detail-head">
+        <el-tag :type="detail.post.type===1?'danger':'success'">{{ detail.post.type===1?'失物':'招领' }}</el-tag>
+        <el-tag type="info">{{ detail.post.category }}</el-tag>
+        <el-tag :type="statusType(detail.post.status)">{{ statusText(detail.post.status) }}</el-tag>
+        <h2>{{ detail.post.title }}</h2>
+        <p class="detail-desc">{{ detail.post.description }}</p>
+        <div v-if="detail.post.isOwner && detail.post.status !== 3" style="margin:14px 0 6px">
+          <el-button type="success" @click="doVerify(detail.post)">确认已找到 / 已归还（核销）</el-button>
+          <span class="form-hint" style="margin-left:10px">核销后信息标记为已完成，仍可查看</span>
+        </div>
+        <el-alert v-if="detail.post.status === 3" type="success" :closable="false" style="margin:12px 0"
+                  :title="'该信息已于 ' + (detail.post.verifyTime || '') + ' 核销'"></el-alert>
+        <el-descriptions :column="2" size="small" border>
+          <el-descriptions-item label="地点">{{ detail.post.lostPlace || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="时间">{{ detail.post.lostTime }}</el-descriptions-item>
+          <el-descriptions-item label="颜色">{{ detail.post.color || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="标签">{{ detail.post.tags || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="发布人">{{ detail.post.ownerName }}</el-descriptions-item>
+          <el-descriptions-item label="发布时间">{{ detail.post.createTime }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+
+      <el-divider content-position="left">可能的线索（{{ (detail.matches||[]).length }}）</el-divider>
+      <div class="match" v-for="m in detail.matches" :key="m.id">
+        <div class="match-score">
+          <b>{{ Math.round(m.score*100) }}</b>
+          <small>相似度</small>
+        </div>
+        <div class="match-body">
+          <div class="match-title">{{ m.candidateTitle }}</div>
+          <div class="match-meta">{{ m.candidatePlace }} · {{ m.candidateType===1?'失物':'招领' }}</div>
+          <div class="match-reason">{{ m.reason }}</div>
+        </div>
+      </div>
+      <el-empty v-if="!detail.matches || !detail.matches.length" description="暂无匹配线索" :image-size="70"></el-empty>
+
+      <!-- 招领信息：认领流程 -->
+      <template v-if="detail.post.type===2">
+        <el-divider content-position="left">认领确认</el-divider>
+
+        <!-- 拾获者本人：查看谁申请了，并判定 -->
+        <div v-if="detail.isOwner">
+          <div class="claim-q">你设置的问题：<b>{{ detail.post.secretQ || '未设置' }}</b></div>
+          <div v-if="!detail.claims || !detail.claims.length" class="form-hint">还没有人申请认领</div>
+          <div class="claim-item" v-for="c in detail.claims" :key="c.id">
+            <div class="claim-head">
+              <b>{{ c.claimantName }}</b>
+              <el-tag size="small" :type="claimTag(c.status)">{{ claimText(c.status) }}</el-tag>
+            </div>
+            <div class="claim-answer">答：{{ c.answer || '（未填写）' }}</div>
+            <div class="claim-time">{{ c.answerTime || c.createTime }}</div>
+            <div v-if="c.status===0" style="margin-top:8px;display:flex;gap:8px">
+              <el-button size="small" type="success" @click="judgeClaim(c, true)">确认是他/她的</el-button>
+              <el-button size="small" @click="judgeClaim(c, false)">不是</el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 失主：回答拾获者的问题 -->
+        <div v-else-if="!S.user">
+          <el-alert type="info" :closable="false" title="登录后可以申请认领"></el-alert>
+        </div>
+        <div v-else>
+          <el-alert v-if="detail.contactUnlocked" type="success" :closable="false"
+                    :title="'对方已确认，联系方式：' + (detail.contact || '')"></el-alert>
+          <template v-else-if="detail.myClaim && detail.myClaim.status===0">
+            <el-alert type="warning" :closable="false"
+                      :title="'答案已提交，等待发布者确认'"
+                      :description="'你的回答：' + detail.myClaim.answer"></el-alert>
+          </template>
+          <template v-else>
+            <div class="claim-q">发布者的问题：<b>{{ detail.post.secretQ }}</b></div>
+            <div v-if="detail.myClaim && detail.myClaim.status===2" class="form-hint" style="color:#c2622f">
+              上次回答未被通过，可以补充更具体的细节再试一次
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <el-input v-model="claimAnswer" placeholder="写出只有真正失主才知道的细节" style="width:320px"></el-input>
+              <el-button type="primary" @click="doClaim">提交给发布者确认</el-button>
+            </div>
+            <div class="form-hint" style="margin-top:8px">答案会发给发布者判断，由他决定是不是你的东西</div>
+          </template>
+        </div>
+      </template>
+
+      <!-- 失物信息：无需认领 -->
+      <template v-else>
+        <el-divider content-position="left">认领确认</el-divider>
+        <el-alert type="info" :closable="false"
+                  title="这是失物信息，由失主自己核销" description="如果你捡到了，可以发布一条招领，系统会自动匹配"></el-alert>
+      </template>
+    </div>
+  </el-drawer>
+
+  <!-- 修改资料 -->
+  <el-dialog v-model="profileVisible" title="修改资料" width="460px">
+    <el-form :model="profileForm" label-width="80px">
+      <el-form-item label="登录账号">
+        <el-input v-model="profileForm.username"></el-input>
+        <div class="form-hint">修改后需用新账号登录</div>
+      </el-form-item>
+      <el-form-item label="昵称">
+        <el-input v-model="profileForm.nickname"></el-input>
+      </el-form-item>
+      <el-form-item label="学号">
+        <el-input v-model="profileForm.studentNo"></el-input>
+      </el-form-item>
+      <el-divider content-position="left">修改密码（不改请留空）</el-divider>
+      <el-form-item label="原密码">
+        <el-input v-model="pwdForm.oldPassword" type="password" show-password></el-input>
+      </el-form-item>
+      <el-form-item label="新密码">
+        <el-input v-model="pwdForm.newPassword" type="password" show-password></el-input>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="profileVisible=false">取消</el-button>
+      <el-button type="primary" :loading="saving" @click="saveProfile">保存</el-button>
+    </template>
+  </el-dialog>
+</div>
+
+<script src="/lib/vue.global.prod.js"></script>
+<script src="/lib/element-plus.full.min.js"></script>
+<script src="/lib/element-plus-icons.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+server:
+  port: 8080
+  # 监听所有网卡，同一局域网的其他电脑可以访问
+  address: 0.0.0.0
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: yiluren
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # createDatabaseIfNotExist=true：库不存在时自动创建，换机器不用手工建库
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:yiluren}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true&allowMultiQueries=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:830683}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  # 启动时自动执行 schema.sql（幂等：建表用 IF NOT EXISTS，数据用 INSERT IGNORE）
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      encoding: UTF-8
+      continue-on-error: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+yiluren:
+  jwt:
+    secret: yiluren-campus-lost-and-found-secret-key-2026
+    expire-hours: 72
+
+logging:
+  level:
+    root: info
+    com.yiluren: info

@@ -343,7 +343,10 @@
               </el-table-column>
               <el-table-column label="状态" width="100" align="center">
                 <template #default="scope">
-                  <el-switch :model-value="scope.row.status===0" @change="v => toggleUser(scope.row, v)"></el-switch>
+                  <el-switch :model-value="scope.row.status===0"
+                             :disabled="user && scope.row.id === user.id"
+                             :title="user && scope.row.id === user.id ? '不能停用当前登录账号' : ''"
+                             @change="v => toggleUser(scope.row, v)"></el-switch>
                 </template>
               </el-table-column>
               <el-table-column prop="createTime" label="注册时间" width="170"></el-table-column>
